@@ -18,10 +18,11 @@ The same moment, the same spot, cut out at full size. The normal photo is enlarg
 
 ![Jason leaning on a car, before and after](art/before-after-face.jpg)
 ![A licence plate, before and after](art/before-after-plate.jpg)
-![Jason lighting a cigarette, before and after](art/before-after-cigarette.jpg)
+![Jason smoking in a burning trailer, before and after](art/before-after-fire.jpg)
 
-The whole 4K photos, as JPEG: [one](art/full-face.jpg), [two](art/full-plate.jpg), [three](art/full-cigarette.jpg). The
-mod saves PNG files of about 9 to 22 MB.
+The whole 4K photos, as JPEG: [one](art/full-face.jpg), [two](art/full-plate.jpg), [three](art/full-fire.jpg). The
+mod saves PNG files of about 9 to 22 MB. In the third, a launcher message in the corner was
+painted over; the mod now waits until that is gone.
 
 ## What to expect
 
