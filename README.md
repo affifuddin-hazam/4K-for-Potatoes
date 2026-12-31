@@ -9,8 +9,11 @@ upscaling of the finished photo, and no hotkey.
 Your graphics card never has to draw a whole 4K picture at once. Each piece is as big as your normal screen, so it only
 takes longer. Made and tested on an RTX 2060 SUPER with 8 GB, playing at 1080p.
 
-> **Development version 0.1.0.** It has saved 4K photos in the game, in dry weather and in the rain, with one launcher
-> (Tequila, native). It has not been tried with others yet. There is no download yet, only the source.
+**[Download](https://github.com/affifuddin-hazam/4K-for-Potatoes/releases)**
+
+> **0.1.0 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. The last
+> change, which keeps the launcher's own message out of rainy photos, has not been tried in the game yet. Only tested
+> with one launcher so far (Tequila, native).
 
 ## Before and after
 
@@ -41,7 +44,7 @@ painted over; the mod now waits until that is gone.
 - GTA VI, build 1.0.2.1. On any other build it stays off and says so in `Photo4K.log`.
 - [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) in your launcher's `mods` folder.
 
-Put `Photo4K.asi` next to your other plugins. If your launcher makes 4K photos itself, the mod stays off.
+Copy `Photo4K.asi` from the zip's `mods` folder into your launcher's `mods` folder, next to `ViceHook.dll`. If your launcher makes 4K photos itself, the mod stays off.
 
 ## Known problems
 
