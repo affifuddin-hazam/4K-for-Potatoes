@@ -1,4 +1,4 @@
-# 4K for Potatoes
+<p align="center"><img src="art/logo.png" width="720" alt="4K for Potatoes"></p>
 
 **Your PC can't run GTA VI in 4K? Its photos can still be 4K.**
 
@@ -11,6 +11,17 @@ takes longer. Made and tested on an RTX 2060 SUPER with 8 GB, playing at 1080p.
 
 > **Development version 0.1.0.** It has saved 4K photos in the game, in dry weather and in the rain, with one launcher
 > (Tequila, native). It has not been tried with others yet. There is no download yet, only the source.
+
+## Before and after
+
+The same moment, the same spot, cut out at full size. The normal photo is enlarged to match.
+
+![Jason leaning on a car, before and after](art/before-after-face.jpg)
+![A licence plate, before and after](art/before-after-plate.jpg)
+![Jason lighting a cigarette, before and after](art/before-after-cigarette.jpg)
+
+The whole 4K photos, as JPEG: [one](art/full-face.jpg), [two](art/full-plate.jpg), [three](art/full-cigarette.jpg). The
+mod saves PNG files of about 9 to 22 MB.
 
 ## What to expect
 
