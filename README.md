@@ -1,0 +1,60 @@
+# Photo 4K
+
+**4K photos from GTA VI's Photo Studio, drawn by the game itself.**
+
+Save a photo in Photo Studio as usual. Next to the normal photo you get a second one, twice as wide and twice as high:
+3840x2160 if you play at 1080p. It is put together from small pieces that the game drew one after the other. No AI
+upscaling of the finished photo, and no hotkey.
+
+> **Development version 0.1.0.** It has saved 4K photos in the game, in dry weather and in the rain, with one launcher
+> (Tequila, native). It has not been tried with others yet. There is no download yet, only the source.
+
+## What to expect
+
+| | Dry | Rain or wet ground |
+|---|---|---|
+| Time | about 1.5 minutes | 2.5 to 3 minutes |
+| Pieces | usually 16 | 25 |
+| Drawn with | every pixel by the game, DLSS off | your own settings, DLSS stays on if you use it |
+
+- Hold still until it says **4K photo saved**. The messages show inside Photo Studio.
+- Photos go to `Pictures\Grand Theft Auto VI`, with `4K` at the end of the name.
+- If the pieces do not fit together, you keep the normal photo and it tells you why.
+
+## Requirements
+
+- GTA VI, build 1.0.2.1. On any other build it stays off and says so in `Photo4K.log`.
+- [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) in your launcher's `mods` folder.
+
+Put `Photo4K.asi` next to your other plugins. If your launcher makes 4K photos itself, the mod stays off.
+
+## Known problems
+
+- FPS counters and warnings that a launcher draws over the game can end up in the photo. Turn them off first.
+- Things that move, such as fire, smoke and rain, can differ a little from piece to piece.
+- The game froze once during a photo. The cause is not known.
+
+## Settings
+
+Environment variables, all optional:
+
+| Name | What it does |
+|---|---|
+| `PHOTO4K_PIECES` | pieces each way, 2 to 5; 0 turns the mod off |
+| `PHOTO4K_SETTLE_MS` | how long each piece waits before it is taken (3000) |
+| `PHOTO4K_SHARPEN` | 0 to 1 (0.5) |
+| `PHOTO4K_RAW` | keep the pieces of this many photos |
+| `PHOTO4K_KEEP_DIR` | where to keep them |
+| `PHOTO4K_FORCE=1` | also run beside a launcher that makes 4K photos itself |
+
+## Build
+
+Needs Rust and the Visual Studio 2019 Build Tools (the path is at the top of `build.cmd`).
+
+- `build.cmd` makes `out\Photo4K.asi`
+- `build.cmd tests` builds the tests
+- `host\` checks the hooks against your own copy of the game's program, without running it
+
+## Licence
+
+GPL-3.0-or-later. What it is built on is in [CREDITS.md](CREDITS.md).

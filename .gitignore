@@ -1,0 +1,9 @@
+/target
+/out
+/host/*.dll
+/host/*.asi
+/host/*.lib
+/host/*.exp
+/host/*.obj
+/host/*.log
+__pycache__/

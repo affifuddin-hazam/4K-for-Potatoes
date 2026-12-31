@@ -1,0 +1,22 @@
+[package]
+name = "photo4k"
+description = "4K photos from GTA VI's Photo Studio, drawn by the game itself, as a ViceHook plugin."
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+build = "build.rs"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tracing = "0.1.44"
+zlib-rs = { version = "0.6.8", default-features = false, features = ["std"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_SystemInformation", "Win32_System_SystemServices", "Win32_System_Threading", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Graphics_Gdi"] }
+
+[profile.release]
+debug = 1
+panic = "unwind"
+
+[workspace]
