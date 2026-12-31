@@ -1,6 +1,6 @@
 # Credits
 
-Photo 4K is GPL-3.0-or-later (LICENSE). It stands on:
+4K for Potatoes is GPL-3.0-or-later (LICENSE). It stands on:
 
 - Tequila and Darner (GPL-3.0-or-later): the places in the game for the upscaler, the drawing size, the reset and the effects over the picture.
 - VODKA (GPL-3.0-or-later): how a photo is drawn at full size.

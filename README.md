@@ -1,10 +1,13 @@
-# Photo 4K
+# 4K for Potatoes
 
-**4K photos from GTA VI's Photo Studio, drawn by the game itself.**
+**Your PC can't run GTA VI in 4K? Its photos can still be 4K.**
 
 Save a photo in Photo Studio as usual. Next to the normal photo you get a second one, twice as wide and twice as high:
 3840x2160 if you play at 1080p. It is put together from small pieces that the game drew one after the other. No AI
 upscaling of the finished photo, and no hotkey.
+
+Your graphics card never has to draw a whole 4K picture at once. Each piece is as big as your normal screen, so it only
+takes longer. Made and tested on an RTX 2060 SUPER with 8 GB, playing at 1080p.
 
 > **Development version 0.1.0.** It has saved 4K photos in the game, in dry weather and in the rain, with one launcher
 > (Tequila, native). It has not been tried with others yet. There is no download yet, only the source.
