@@ -45,14 +45,17 @@ inline size_t g_queueAt = 0;
 struct Range { SIZE_T from, to; };
 inline Range g_views[8];
 inline std::atomic<bool> g_writable[8];  // a heap with views for writing too: a pass over the scene, not the interface
-// Tequila: one heap of 32 views, two for each picture shown (the scene, the interface over it). It asks the heap where it
+// Tequila: one heap of 32 views (since 1.1.0 of 48), two for each picture shown (the scene, the interface over it). It asks the heap where it
 // begins right before it writes the two: that is how it is found. (Not by the command lists that draw with it: in the Direct3D
 // that comes with the launchers each open list has a table of functions of its own, seen 2026-12-27.)
 inline bool g_tequila = false, g_asTequila = false;  // the second for the tests
 inline SIZE_T g_step = 0;
-inline std::atomic<SIZE_T> g_sheetAt{0};
-struct Sheet { std::atomic<SIZE_T> at{0}; std::atomic<uint32_t> pairs{0}; std::atomic<bool> writable{false}; };
-inline Sheet g_sheets[16];  // heaps of that size met so far
+inline std::atomic<SIZE_T> g_sheetAt{0}, g_sheetEnd{0};  // (the end is there before the beginning is)
+struct Sheet {
+    std::atomic<SIZE_T> at{0}; std::atomic<uint32_t> views{0}, pairs{0}; std::atomic<bool> writable{false};
+    bool has(SIZE_T p) const { const SIZE_T from = at.load(); return from && p >= from && p < from + views.load() * g_step; }
+};
+inline Sheet g_sheets[32];  // heaps of those sizes met so far
 inline std::atomic<uint32_t> g_wrote[8];  // how often each heap was written to since the hooks went in
 inline std::atomic<const char*> g_passed{nullptr};  // why a swap chain was passed over last: other programs' panels have some too
 
@@ -192,9 +195,9 @@ inline HRESULT STDMETHODCALLTYPE onPresent1(IDXGISwapChain1* sc, UINT sync, UINT
 /// Both launchers get the game's interface as a picture of its own and lay it over the scene themselves, reading it through a
 /// view written for every picture shown. An empty view reads as see-through, so the scene stays as it is. VODKA: a heap of 64,
 /// next to others of that size (its panels', written now and then; the sharpening's, which has views for writing). Tequila: every
-/// second view of its heap of 32.
+/// second view of its heap of 32 or 48.
 inline bool interfaces(D3D12_CPU_DESCRIPTOR_HANDLE h) {
-    if (const SIZE_T at = g_sheetAt.load(std::memory_order_acquire); at && h.ptr >= at && h.ptr < at + 32 * g_step) return (h.ptr - at) / g_step % 2 == 1;
+    if (const SIZE_T at = g_sheetAt.load(std::memory_order_acquire); at && h.ptr >= at && h.ptr < g_sheetEnd.load(std::memory_order_relaxed)) return (h.ptr - at) / g_step % 2 == 1;
     for (int i = 0; i < g_heaps; ++i) if (h.ptr >= g_views[i].from && h.ptr < g_views[i].to) {
         const uint32_t n = ++g_wrote[i];
         return n >= 8 && n * 2 >= g_games && !g_writable[i];
@@ -209,9 +212,9 @@ inline void learn(D3D12_CPU_DESCRIPTOR_HANDLE h) {
     if (before + g_step != h.ptr) return;
     for (Sheet& s : g_sheets) {
         const SIZE_T at = s.at.load();
-        if (!at || h.ptr < at || h.ptr >= at + 32 * g_step || (h.ptr - at) / g_step % 2 != 1) continue;
+        if (!s.has(h.ptr) || (h.ptr - at) / g_step % 2 != 1) continue;
         const uint32_t n = ++s.pairs;
-        if (n >= 8 && n * 2 >= g_games && n <= g_games * 2 + 8 && !s.writable) g_sheetAt.store(at, std::memory_order_release);
+        if (n >= 8 && n * 2 >= g_games && n <= g_games * 2 + 8 && !s.writable) g_sheetEnd.store(at + s.views.load() * g_step, std::memory_order_relaxed), g_sheetAt.store(at, std::memory_order_release);
     }
 }
 inline void STDMETHODCALLTYPE onView(ID3D12Device* d, ID3D12Resource* r, const D3D12_SHADER_RESOURCE_VIEW_DESC* v, D3D12_CPU_DESCRIPTOR_HANDLE h) {
@@ -227,7 +230,7 @@ inline void STDMETHODCALLTYPE onView(ID3D12Device* d, ID3D12Resource* r, const D
 inline void STDMETHODCALLTYPE onWritable(ID3D12Device* d, ID3D12Resource* r, ID3D12Resource* c, const D3D12_UNORDERED_ACCESS_VIEW_DESC* v, D3D12_CPU_DESCRIPTOR_HANDLE h) {
     ++g_inside;
     for (int i = 0; i < g_heaps; ++i) if (h.ptr >= g_views[i].from && h.ptr < g_views[i].to) g_writable[i] = true;
-    if (g_tequila) for (Sheet& s : g_sheets) if (const SIZE_T at = s.at.load(); at && h.ptr >= at && h.ptr < at + 32 * g_step) s.writable = true;
+    if (g_tequila) for (Sheet& s : g_sheets) if (s.has(h.ptr)) s.writable = true;
     reinterpret_cast<WriteFn>(g_hooks[hWritable].was)(d, r, c, v, h);
     --g_inside;
 }
@@ -237,9 +240,9 @@ inline D3D12_CPU_DESCRIPTOR_HANDLE* STDMETHODCALLTYPE onStart(ID3D12DescriptorHe
     D3D12_CPU_DESCRIPTOR_HANDLE* const r = reinterpret_cast<StartFn>(g_hooks[hStart].was)(heap, out);
     if (!g_sheetAt.load(std::memory_order_acquire)) {
         const D3D12_DESCRIPTOR_HEAP_DESC d = heap->GetDesc();
-        if (d.Type == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV && d.NumDescriptors == 32 && (d.Flags & D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE)) for (Sheet& s : g_sheets) {
+        if (d.Type == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV && (d.NumDescriptors == 32 || d.NumDescriptors == 48) && (d.Flags & D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE)) for (Sheet& s : g_sheets) {
             SIZE_T none = 0;
-            if (s.at == r->ptr || s.at.compare_exchange_strong(none, r->ptr) || none == r->ptr) break;
+            if (s.at == r->ptr || s.at.compare_exchange_strong(none, r->ptr) || none == r->ptr) { s.views = d.NumDescriptors; break; }
         }
     }
     --g_inside;
@@ -354,7 +357,7 @@ inline void close() {
     }
     if (stay) { g_stuck = true; HMODULE me = nullptr; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN, reinterpret_cast<LPCWSTR>(&g_in), &me); return; }
     for (Hook& h : g_hooks) h = {};
-    for (Sheet& s : g_sheets) s.at = 0, s.pairs = 0, s.writable = false;
+    for (Sheet& s : g_sheets) s.at = 0, s.views = 0, s.pairs = 0, s.writable = false;
     g_sheetAt = 0, g_tequila = false;
     const std::lock_guard<std::mutex> l(g_one);
     for (int i = 0; i < 400 && g_copy.at > 0 && !arrived(); ++i) Sleep(5);

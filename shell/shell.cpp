@@ -1,6 +1,9 @@
 // The part in C++: the finished picture (grab.h, from our Video Editor). GPL-3.0-or-later.
 #include "grab.h"
+extern "C" __declspec(dllimport) void scriptWait(DWORD ms);
 extern "C" {
+/// Only so that ViceHook.dll is among the libraries this one names (a delayed import, never called): VISE gets its own ViceHook ready for such plugins.
+const void* shell_names_vicehook() { return reinterpret_cast<const void*>(&scriptWait); }
 /// 0: the hooks are in; else `why` says what is missing.
 int shell_open(char* why, int cap) {
     std::string w;

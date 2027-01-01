@@ -9,7 +9,7 @@
 //!
 //! What the rain has left does not outlast such a reset, neither in the picture nor in the game ([`crate::engine::wet`]). So in the rain and on wet
 //! ground there is none: the engine draws as the player has it, with his upscaler if he has one, and the views are narrower instead ([`IN_THE_WET`]),
-//! so that there is still about a drawn pixel for every texel of the photo.
+//! so that there is still about a drawn pixel for every texel of the photo. `PHOTO4K_KEEP_DLSS=1` has it so in the dry, too.
 //!
 //! The ordinary photo is taken first and in any case. The game waits in its call for a screenshot meanwhile, with its menus out of the way, but no
 //! longer than [`Pace::waits`]; whatever goes wrong, the camera, the renderer and the picture's effects are the game's own again, and there is one photo.
@@ -17,7 +17,7 @@
 //! `PHOTO4K_PIECES`: so many pieces each way (2 to 5; as many as it takes without it), `0` for none. `PHOTO4K_SETTLE_MS`: how long each stands
 //! before it is looked at. `PHOTO4K_SHARPEN`: how much the photo is sharpened (0 to 1; as the game's picture without it). `PHOTO4K_RAW`: of so many
 //! photos everything they are made of is kept, in `photo-4k` beside the log; and of the last three that came to nothing what there was, in
-//! `photo-4k-failed`, with the reason.
+//! `photo-4k-failed`, with the reason. All of them can stand in `Photo4K.ini` as well ([`crate::log::set`]).
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::*};
 use std::sync::mpsc::{SyncSender, sync_channel};
@@ -28,6 +28,7 @@ use crate::engine::effects::Bare;
 use crate::engine::exposure;
 use crate::engine::photo_view::{self, Held, View};
 use crate::engine::wet;
+use crate::log::set;
 use crate::panels;
 use crate::render::upscaler::{self, Stands};
 use crate::render::{bare, pictures};
@@ -121,6 +122,8 @@ trait Renderer: Sync {
     fn left(&self) -> Option<u64>;
     /// What there is of rain, which a reset would take out of the game; none: it is dry, or nobody knows.
     fn wet(&self) -> Option<&'static str>;
+    /// The player wants it left as it is in the dry, too.
+    fn kept(&self) -> bool;
 }
 
 struct Engine;
@@ -146,6 +149,10 @@ impl Renderer for Engine {
     fn wet(&self) -> Option<&'static str> {
         wet::now().and_then(|wet| wet.why())
     }
+
+    fn kept(&self) -> bool {
+        set("PHOTO4K_KEEP_DLSS").is_some_and(|v| ["1", "on", "yes", "true"].contains(&v.trim().to_ascii_lowercase().as_str()))
+    }
 }
 
 /// As long as this lives the engine draws every pixel itself; then it is as the player has it again.
@@ -169,10 +176,6 @@ impl Drop for Whole<'_> {
             tracing::error!("photo in pieces: the engine draws on for a photo: {why}");
         }
     }
-}
-
-fn set(name: &str) -> Option<String> {
-    std::env::var(name).ok()
 }
 
 /// Makes the large one of the photo that was just asked for as `path`. Comes back when the game may go on: joining and writing it takes longer.
@@ -371,7 +374,8 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
     }
     // (Before anything is changed or kept: what is kept of those that fail is for finding out why.)
     wet::tell("before it");
-    let wet = renderer.wet();
+    // (Why the engine is left as it is, with no reset; none: it draws every pixel.)
+    let as_it_is = renderer.wet().or_else(|| renderer.kept().then_some("the player wants it so"));
     // (Taken while the camera is watched.)
     let seen = next(bare::so_far() + BEGUN, true)?;
     let bare = if seen.covered { Some(next(seen.frame + 1, false)?) } else { None };
@@ -383,7 +387,7 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
     }
     let parts = match parts {
         Parts::So(parts) => parts,
-        Parts::Enough if wet.is_some() => IN_THE_WET,
+        Parts::Enough if as_it_is.is_some() => IN_THE_WET,
         Parts::Enough => pieces::enough(&whole.view, shape, window.map(|n| n as usize))?,
     };
     let all = pieces::order(parts);
@@ -394,12 +398,12 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
     let whole_one = Taken { view: whole.view, shape, parts, whole: picture_of(&seen), bare: bare.as_ref().map(picture_of), drawn: None, pieces: Vec::new() };
     let taken = so_far.taken.insert(whole_one);
     so_far.eye = exposure::hold();
-    let full = if wet.is_none() { Some(Whole::new(renderer, window)?) } else { None };
+    let full = if as_it_is.is_none() { Some(Whole::new(renderer, window)?) } else { None };
     panels::goes_on(&format!("4K photo: getting ready, hold still (about {} minutes in all)", minutes(all.len())));
-    let mut resets = match wet {
+    let mut resets = match as_it_is {
         None => drawn_whole(renderer, &held, pace, goes_on, &next, before, &mut taken.drawn)?,
         Some(what) => {
-            tracing::info!(what, parts, "photo in pieces: the engine draws on as the player has it, a reset would take the rain out of the game");
+            tracing::info!(what, parts, "photo in pieces: the engine draws on as the player has it, without a reset");
             // (In the dry the reset takes longer than that. The game goes on meanwhile.)
             let _ = goes_on.try_send(());
             std::thread::sleep(pace.said.saturating_sub(since.elapsed()));
@@ -422,7 +426,7 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
             return Err("the window has another size now".into());
         }
         let stands = renderer.stands();
-        if wet.is_none() && !draws_all(&stands, window) {
+        if as_it_is.is_none() && !draws_all(&stands, window) {
             return Err(format!("the game stopped drawing every pixel: {stands:?}"));
         }
         if stands.resets != resets {
@@ -443,10 +447,10 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
         }
     }
     let dense = pieces::density(&whole.view, shape, parts, window.map(|n| n as usize)).unwrap_or(0.0);
-    let how = if wet.is_none() { "the engine drew every pixel itself, with no upscaler but its own at full size" } else { "drawn as the player has it, with his upscaler" };
+    let how = if as_it_is.is_none() { "the engine drew every pixel itself, with no upscaler but its own at full size" } else { "drawn as the player has it, with his upscaler" };
     tracing::info!(resets, anew, how, "photo in pieces: all {} of them at {}x{}; {dense:.2} for one of the photo at the least", all.len(), window[0], window[1]);
     drop(plain);
-    if wet.is_some() {
+    if as_it_is.is_some() {
         // (The first one was taken at once, and a launcher may still have had its own "Photo saved" in it: the pieces under that would not fit. In the dry
         // it is taken once more after the reset, when that is long gone.)
         panels::goes_on("4K photo: the whole view once more, hold still");

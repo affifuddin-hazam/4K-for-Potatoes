@@ -32,6 +32,7 @@ struct Draws {
     dark: bool,
     left: Option<u64>,
     wet: Option<&'static str>,
+    kept: bool,
     /// Its settings are what is wished; it is to make its pictures anew once more; how often it did.
     settings: AtomicBool,
     again: AtomicBool,
@@ -43,7 +44,7 @@ struct Draws {
 }
 
 fn usual() -> Draws {
-    Draws { wished: AtomicBool::new(false), whole: AtomicBool::new(false), asked: AtomicU64::new(0), never: false, dark: false, left: Some(700 << 20), wet: None, settings: AtomicBool::new(true), again: AtomicBool::new(false), resets: AtomicU32::new(0), eye: None, says: None }
+    Draws { wished: AtomicBool::new(false), whole: AtomicBool::new(false), asked: AtomicU64::new(0), never: false, dark: false, left: Some(700 << 20), wet: None, kept: false, settings: AtomicBool::new(true), again: AtomicBool::new(false), resets: AtomicU32::new(0), eye: None, says: None }
 }
 
 impl Renderer for Draws {
@@ -65,6 +66,9 @@ impl Renderer for Draws {
     }
     fn wet(&self) -> Option<&'static str> {
         self.wet
+    }
+    fn kept(&self) -> bool {
+        self.kept
     }
 }
 
@@ -485,6 +489,19 @@ fn in_the_rain_the_engine_is_left_as_it_is_and_the_pieces_are_smaller() {
     // With DLSS Ultra Quality, 1472 of 1920, there is a drawn pixel for every texel.
     let dense = pieces::density(&taken.view, taken.shape, taken.parts, [1920, 1080]).unwrap() * 1472.0 / 1920.0;
     assert!(dense >= 1.0, "{dense}");
+}
+
+#[test]
+fn in_the_dry_the_engine_is_left_as_it_is_if_the_player_wants_it() {
+    let view = camera(45.0);
+    let (goes_on, _waits) = sync_channel(1);
+    let draws = Draws { kept: true, ..usual() };
+    let pace = Pace { stalls: Duration::from_secs(10), ..QUICK };
+    let (taken, last) = beside_a_game(true, &draws, |_| Some(view), || taken_of(Parts::Enough, &pace, &goes_on, &draws));
+    let taken = taken.unwrap();
+    assert_eq!((draws.asked.load(Relaxed), draws.resets.load(Relaxed), taken.drawn.is_some()), (0, 0, true));
+    assert_eq!((taken.parts, taken.pieces.len()), (IN_THE_WET, IN_THE_WET * IN_THE_WET));
+    assert_eq!((last, effects::is_bare()), (view, false));
 }
 
 #[test]

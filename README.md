@@ -11,9 +11,9 @@ takes longer. Made and tested on an RTX 2060 SUPER with 8 GB, playing at 1080p.
 
 **[Download](https://github.com/affifuddin-hazam/4K-for-Potatoes/releases)**
 
-> **0.1.0 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. The last
-> change, which keeps the launcher's own message out of rainy photos, has not been tried in the game yet. Only tested
-> with one launcher so far (Tequila, native).
+> **0.1.1 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. New in 0.1.1,
+> tested outside the game only: it finds the menus of Tequila 1.1.0, it should start under VISE, and a setting keeps DLSS
+> on in dry weather.
 
 ## Before and after
 
@@ -42,22 +42,25 @@ painted over; the mod now waits until that is gone.
 ## Requirements
 
 - GTA VI, build 1.0.2.1. On any other build it stays off and says so in `Photo4K.log`.
-- [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) in your launcher's `mods` folder.
+- [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) in your launcher's `mods` folder, or [VISE](https://github.com/letilav0/VISE), which has its own (not tried in the game yet).
 
-Copy `Photo4K.asi` from the zip's `mods` folder into your launcher's `mods` folder, next to `ViceHook.dll`. If your launcher makes 4K photos itself, the mod stays off.
+Copy `Photo4K.asi` from the zip's `mods` folder into your launcher's `mods` folder, next to `ViceHook.dll`. With VISE: into its `plugins` folder. If your launcher makes 4K photos itself, the mod stays off.
 
 ## Known problems
 
 - FPS counters and warnings that a launcher draws over the game can end up in the photo. Turn them off first.
 - Things that move, such as fire, smoke and rain, can differ a little from piece to piece.
+- With frame generation at 4x the menus may not be found, and you keep only the normal photo. Turn it off for the photo.
 - The game froze once during a photo. The cause is not known.
 
 ## Settings
 
-Environment variables, all optional:
+All optional. Write them into `Photo4K.ini` next to `Photo4K.asi`, without `PHOTO4K_` (for example `keep_dlss = 1`), or set
+them as environment variables. `PHOTO4K_KEEP_DIR` and `PHOTO4K_FORCE` are environment variables only.
 
 | Name | What it does |
 |---|---|
+| `PHOTO4K_KEEP_DLSS=1` | dry weather too is drawn with your own settings, DLSS stays on: 25 pieces, about as long as in rain |
 | `PHOTO4K_PIECES` | pieces each way, 2 to 5; 0 turns the mod off |
 | `PHOTO4K_SETTLE_MS` | how long each piece waits before it is taken (3000) |
 | `PHOTO4K_SHARPEN` | 0 to 1 (0.5) |
@@ -71,6 +74,7 @@ Needs Rust and the Visual Studio 2019 Build Tools (the path is at the top of `bu
 
 - `build.cmd` makes `out\Photo4K.asi`
 - `build.cmd tests` builds the tests
+- `host\suite.sh <test program>` runs them, `host\menus\build.cmd` checks that the menus are found
 - `host\` checks the hooks against your own copy of the game's program, without running it
 
 ## Licence

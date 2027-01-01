@@ -2,6 +2,7 @@
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::*};
+use std::time::{Duration, Instant};
 
 use windows_sys::Win32::System::LibraryLoader::*;
 
@@ -113,6 +114,31 @@ extern "C" fn script() {
     }
 }
 
+unsafe extern "C" {
+    fn shell_names_vicehook() -> *const c_void;
+}
+
+/// Loaded before ViceHook: so long it is waited for. Once it knows the game it loads its own plugins; then it is our turn.
+const WAITS: Duration = Duration::from_secs(600);
+const IT_LOADS: Duration = Duration::from_secs(5);
+
+fn register_later(module: usize) -> Option<()> {
+    let since = Instant::now();
+    tracing::info!("ViceHook is not there yet: waiting for it");
+    while since.elapsed() < WAITS {
+        std::thread::sleep(Duration::from_millis(500));
+        let Some(ask) = vicehooks(c"getGameBase") else { continue };
+        // SAFETY: ViceHook's, a plain question.
+        let ask: extern "C" fn() -> usize = unsafe { std::mem::transmute(ask) };
+        if ask() != 0 {
+            std::thread::sleep(IT_LOADS);
+            tracing::info!("loaded before ViceHook, which is there now");
+            return register(module);
+        }
+    }
+    None
+}
+
 fn register(module: usize) -> Option<()> {
     WAIT.store(vicehooks(c"scriptWait")? as usize, Release);
     // SAFETY: ViceHook's `scriptRegister(module, main)`, which plugins call from here.
@@ -171,16 +197,18 @@ extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_void) -> 
         }
         // SAFETY: Windows keeps the environment under a lock of its own.
         unsafe { std::env::set_var("PHOTO4K_LOADED", &us) };
+        // SAFETY: an address.
+        std::hint::black_box(unsafe { shell_names_vicehook() });
         let registered = register(module).is_some();
         std::thread::spawn(move || {
             log::begin(path.with_extension("log"));
             tracing::info!("Photo 4K {}, built for GTA VI 1.0.2.1", env!("CARGO_PKG_VERSION"));
-            if !registered {
+            if !registered && register_later(module).is_none() {
                 tracing::warn!("off: ViceHook is not there, or too old");
                 return;
             }
             while !RUNS.load(Acquire) {
-                std::thread::sleep(std::time::Duration::from_millis(500));
+                std::thread::sleep(Duration::from_millis(500));
             }
             match std::panic::catch_unwind(begin) {
                 Ok(Ok(())) => tracing::info!("ready: save in Photo Studio as ever"),

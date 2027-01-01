@@ -10,6 +10,26 @@ pub(crate) fn file() -> Option<&'static Path> {
     FILE.get().map(PathBuf::as_path)
 }
 
+/// A setting of the player's: the environment's (`PHOTO4K_KEEP_DLSS`), or a line of `Photo4K.ini` beside the plugin (`keep_dlss = 1`), read anew each time.
+pub(crate) fn set(name: &str) -> Option<String> {
+    std::env::var(name).ok().or_else(|| line_of(&std::fs::read_to_string(file()?.with_extension("ini")).ok()?, name))
+}
+
+fn line_of(ini: &str, name: &str) -> Option<String> {
+    let name = name.trim_start_matches("PHOTO4K_");
+    ini.trim_start_matches('\u{feff}').lines().filter(|line| !line.trim_start().starts_with([';', '#'])).find_map(|line| {
+        let (of, value) = line.split_once('=')?;
+        of.trim().eq_ignore_ascii_case(name).then(|| value.split(';').next().unwrap_or_default().trim().to_owned()).filter(|value| !value.is_empty())
+    })
+}
+
+#[test]
+fn a_setting_is_a_line_of_the_file() {
+    let ini = "\u{feff}[photo]\r\n; keep_dlss = 0\r\nKeep_DLSS = 1 ; as in the rain\r\npieces=\r\n";
+    assert_eq!(line_of(ini, "PHOTO4K_KEEP_DLSS").as_deref(), Some("1"));
+    assert_eq!((line_of(ini, "PHOTO4K_PIECES"), line_of("", "PHOTO4K_SHARPEN")), (None, None));
+}
+
 /// The time here, for a file's name or a line.
 pub(crate) fn now(between: &str) -> String {
     use windows_sys::Win32::System::SystemInformation::GetLocalTime;
