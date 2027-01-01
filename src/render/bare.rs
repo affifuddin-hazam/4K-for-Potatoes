@@ -17,6 +17,8 @@ pub(crate) struct Look {
 pub(crate) static GOES_ON: AtomicBool = AtomicBool::new(false);
 /// So many pictures after the interface was asked to stay out it does, or cannot be made to.
 const GONE: u64 = 12;
+/// So long the first view may take to be emptied: with frame generation few of the pictures shown are drawn, and it is found by those. (calm-syntax, issue 1)
+const FOUND: Duration = Duration::from_secs(2);
 
 #[cfg(not(test))]
 mod window {
@@ -149,10 +151,21 @@ pub(crate) fn next(from: u64, interface: bool, time: Duration) -> Result<Look, S
     // (Each picture shown empties one view: none for some of them means that it is not kept out here.)
     if hide && GOES_ON.load(Acquire) {
         wait(&|| window::shown() >= before + 4)?;
+        let late = window::blanked() == blanked;
+        let found = until.min(Instant::now() + FOUND);
+        while window::blanked() == blanked && Instant::now() < found {
+            std::thread::sleep(Duration::from_millis(3));
+        }
         if window::blanked() == blanked {
             return Err("the game's menus cannot be kept out of the picture with this launcher".into());
         }
+        if late {
+            // (The ones on their way still have the menus.)
+            let emptied = window::shown();
+            wait(&|| window::shown() >= emptied + GONE)?;
+        }
     }
+    let before = window::shown();
     window::ask();
     let mut got = None;
     let waited = wait(&|| window::shown() > before && window::is_there());
@@ -183,22 +196,52 @@ pub(crate) mod tests {
         blanked: u32,
         got: Option<([u32; 2], Vec<u8>)>,
         pub(crate) cannot_hide: bool,
+        /// So many pictures are shown before the first view is emptied; the menus are seen for a few more.
+        pub(crate) late: u64,
+        since: u64,
     }
-    pub(crate) static WINDOW: Mutex<Shown> = Mutex::new(Shown { frames: 0, wanted: false, hidden: false, blanked: 0, got: None, cannot_hide: false });
+    pub(crate) static WINDOW: Mutex<Shown> = Mutex::new(Shown { frames: 0, wanted: false, hidden: false, blanked: 0, got: None, cannot_hide: false, late: 0, since: 0 });
 
     /// The window shows one more: `picture` says its size, its texels and whether something lies over it, with the interface or without.
     pub(crate) fn shows(picture: impl FnOnce(bool) -> ([usize; 2], Vec<u8>, bool)) {
         let (wanted, hidden) = {
             let w = WINDOW.lock().unwrap();
-            (w.wanted && w.got.is_none(), w.hidden)
+            (w.wanted && w.got.is_none(), w.hidden && (w.late == 0 || w.since > w.late + 6))
         };
         let made = wanted.then(|| picture(!hidden));
         let mut w = WINDOW.lock().unwrap();
         w.frames += 1;
-        w.blanked += u32::from(w.hidden && !w.cannot_hide);
+        w.since += 1;
+        w.blanked += u32::from(w.hidden && !w.cannot_hide && w.since > w.late);
         if let Some((size, texels, _)) = made {
             w.got = Some((size.map(|n| n as u32), texels));
         }
+    }
+
+    #[test]
+    fn menus_that_are_found_late_are_not_in_the_picture() {
+        use super::{GOES_ON, next};
+        use std::sync::atomic::{AtomicBool, Ordering::*};
+        use std::time::Duration;
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let over = AtomicBool::new(false);
+        let went_on = GOES_ON.swap(true, AcqRel);
+        WINDOW.lock().unwrap().late = 60;
+        let looks = std::thread::scope(|s| {
+            s.spawn(|| {
+                while !over.load(Acquire) {
+                    shows(|menus| ([1, 1], vec![u8::from(menus); 3], menus));
+                    std::thread::sleep(Duration::from_millis(4));
+                }
+            });
+            let looks = [true, false, false].map(|interface| next(0, interface, Duration::from_secs(10)).map(|look| look.texels[0]));
+            let back = next(0, true, Duration::from_secs(10)).map(|look| look.texels[0]);
+            over.store(true, Release);
+            (looks, back)
+        });
+        WINDOW.lock().unwrap().late = 0;
+        GOES_ON.store(went_on, Release);
+        assert_eq!(looks, ([Ok(1), Ok(0), Ok(0)], Ok(1)));
     }
 
     /// In place of the library's.
@@ -206,7 +249,7 @@ pub(crate) mod tests {
         use super::WINDOW;
         pub(crate) fn hide(on: bool) {
             let mut w = WINDOW.lock().unwrap();
-            (w.hidden, w.blanked) = (on, 0);
+            (w.hidden, w.blanked, w.since) = (on, 0, 0);
         }
         pub(crate) fn blanked() -> u32 {
             WINDOW.lock().unwrap().blanked

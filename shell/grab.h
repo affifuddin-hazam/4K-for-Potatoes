@@ -204,7 +204,9 @@ inline bool interfaces(D3D12_CPU_DESCRIPTOR_HANDLE h) {
     }
     return false;
 }
-/// Two views written one after the other into such a heap, a picture shown each time, and none for writing: the one.
+/// Two views written one after the other into such a heap, a picture shown each time, and none for writing: the one. With frame generation up to
+/// four pictures are shown for each that is drawn, hence one in eight; and only while the menus are to be out, as the pictures are counted only then.
+/// (Both by calm-syntax, who has tried it with 4x: issue 1.)
 inline thread_local SIZE_T t_last = 0;
 inline void learn(D3D12_CPU_DESCRIPTOR_HANDLE h) {
     const SIZE_T before = t_last;
@@ -214,12 +216,12 @@ inline void learn(D3D12_CPU_DESCRIPTOR_HANDLE h) {
         const SIZE_T at = s.at.load();
         if (!s.has(h.ptr) || (h.ptr - at) / g_step % 2 != 1) continue;
         const uint32_t n = ++s.pairs;
-        if (n >= 8 && n * 2 >= g_games && n <= g_games * 2 + 8 && !s.writable) g_sheetEnd.store(at + s.views.load() * g_step, std::memory_order_relaxed), g_sheetAt.store(at, std::memory_order_release);
+        if (n >= 8 && uint64_t(n) * 8 >= g_games && n <= g_games * 2 + 8 && !s.writable) g_sheetEnd.store(at + s.views.load() * g_step, std::memory_order_relaxed), g_sheetAt.store(at, std::memory_order_release);
     }
 }
 inline void STDMETHODCALLTYPE onView(ID3D12Device* d, ID3D12Resource* r, const D3D12_SHADER_RESOURCE_VIEW_DESC* v, D3D12_CPU_DESCRIPTOR_HANDLE h) {
     ++g_inside;
-    if (g_tequila && !g_sheetAt.load(std::memory_order_acquire)) learn(h);
+    if (g_tequila && hiding() && !g_sheetAt.load(std::memory_order_acquire)) learn(h);
     if (r && hiding() && interfaces(h)) {
         D3D12_SHADER_RESOURCE_VIEW_DESC plain{};
         plain.Format = DXGI_FORMAT_R8G8B8A8_UNORM, plain.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D, plain.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING, plain.Texture2D.MipLevels = 1;

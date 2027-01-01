@@ -11,9 +11,9 @@ takes longer. Made and tested on an RTX 2060 SUPER with 8 GB, playing at 1080p.
 
 **[Download](https://github.com/affifuddin-hazam/4K-for-Potatoes/releases)**
 
-> **0.1.2 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. New since then
-> and tested outside the game only: support for Tequila 1.1.0, a setting that keeps DLSS on in dry weather, and photos
-> with your own settings when the graphics card's memory is full. A player reports that 0.1.1 loads under VISE.
+> **0.1.3 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. New since then
+> and tested outside the game only: frame generation at 4x, photos with your own settings when the graphics card's memory
+> is full, and a setting that keeps DLSS on in dry weather. Players report that 0.1.1 starts on Tequila 1.1.0 and under VISE.
 
 ## Before and after
 
@@ -51,7 +51,7 @@ Copy `Photo4K.asi` from the zip's `mods` folder into your launcher's `mods` fold
 
 - FPS counters and warnings that a launcher draws over the game can end up in the photo. Turn them off first.
 - Things that move, such as fire, smoke and rain, can differ a little from piece to piece.
-- With frame generation at 4x the menus may not be found, and you keep only the normal photo. Turn it off for the photo.
+- Frame generation at 4x is supported since 0.1.3, but not tried with that build yet. If you keep only the normal photo, turn it off for the photo.
 - The game froze once during a photo. The cause is not known.
 
 ## Settings

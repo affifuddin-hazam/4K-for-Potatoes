@@ -26,12 +26,18 @@ int main() {
     const SIZE_T step = d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
     int bad = 0;
     // size, how many draws a picture (the window, the picture beside it, what is under a panel), whether it has to be found
-    struct Case { UINT size, draws; bool found; } cases[] = {{32, 1, true}, {32, 2, true}, {48, 1, true}, {48, 2, true}, {48, 3, true}, {40, 1, false}};
+    // and how many pictures are shown for each one drawn (frame generation)
+    struct Case { UINT size, draws; bool found; UINT shown; } cases[] = {{32, 1, true, 1}, {32, 2, true, 1}, {48, 1, true, 1}, {48, 2, true, 1}, {48, 3, true, 1}, {40, 1, false, 1}, {32, 1, true, 4}, {48, 1, true, 2}, {48, 1, true, 4}, {48, 3, true, 4}};
     for (const Case& c : cases) {
         ID3D12DescriptorHeap *its = heapOf(d, c.size), *writes = heapOf(d, c.size), *seldom = heapOf(d, c.size);
         g_asTequila = true;
         std::string why;
         if (!open(why)) { printf("not open: %s\n", why.c_str()); return 2; }
+        // (A heap that is written to while nothing is hidden yet is not found by that.)
+        for (UINT n = 0; n < 12; ++n) {
+            const SIZE_T at = seldom->GetCPUDescriptorHandleForHeapStart().ptr;
+            d->CreateShaderResourceView(t, nullptr, {at}), d->CreateShaderResourceView(t, nullptr, {at + step});
+        }
         hide();
         uint32_t blanked = 0; bool others = false;
         for (UINT n = 0; n < 60; ++n) {
@@ -47,11 +53,11 @@ int main() {
             uint32_t now = 0;
             for (UINT k = 0; k < c.draws; ++k) now += pair(its, 2 * (8 * k + n % 8), false);
             if (n >= 40) blanked += now;
-            sc->Present(0, 0);
+            for (UINT k = 0; k < c.shown; ++k) sc->Present(0, 0);
         }
         // (Views past its end are someone else's.)
         const bool right = !others && blanked == (c.found ? 20 * c.draws : 0) && (!c.found || g_sheetEnd.load() - g_sheetAt.load() == c.size * step);
-        printf("%s: heap of %u, %u draws: %u interfaces emptied in 20 pictures\n", right ? "ok" : "WRONG", c.size, c.draws, blanked);
+        printf("%s: heap of %u, %u draws, shown %u times: %u interfaces emptied in 20 pictures\n", right ? "ok" : "WRONG", c.size, c.draws, c.shown, blanked);
         bad += !right;
         grab::close();
         if (g_in || g_stuck) { printf("WRONG: the hooks stayed\n"); ++bad; }
