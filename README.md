@@ -11,9 +11,9 @@ takes longer. Made and tested on an RTX 2060 SUPER with 8 GB, playing at 1080p.
 
 **[Download](https://github.com/affifuddin-hazam/4K-for-Potatoes/releases)**
 
-> **0.1.1 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. New in 0.1.1,
-> tested outside the game only: it finds the menus of Tequila 1.1.0, it should start under VISE, and a setting keeps DLSS
-> on in dry weather.
+> **0.1.2 is a test version.** Earlier builds saved 4K photos in the game, in dry weather and in the rain. New since then
+> and tested outside the game only: support for Tequila 1.1.0, a setting that keeps DLSS on in dry weather, and photos
+> with your own settings when the graphics card's memory is full. A player reports that 0.1.1 loads under VISE.
 
 ## Before and after
 
@@ -35,6 +35,7 @@ painted over; the mod now waits until that is gone.
 | Pieces | usually 16 | 25 |
 | Drawn with | every pixel by the game, DLSS off | your own settings, DLSS stays on if you use it |
 
+- If the graphics card has too little memory left in dry weather, the photo is made as in the rain.
 - Hold still until it says **4K photo saved**. The messages show inside Photo Studio.
 - Photos go to `Pictures\Grand Theft Auto VI`, with `4K` at the end of the name.
 - If the pieces do not fit together, you keep the normal photo and it tells you why.
@@ -42,7 +43,7 @@ painted over; the mod now waits until that is gone.
 ## Requirements
 
 - GTA VI, build 1.0.2.1. On any other build it stays off and says so in `Photo4K.log`.
-- [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) in your launcher's `mods` folder, or [VISE](https://github.com/letilav0/VISE), which has its own (not tried in the game yet).
+- [ViceHook](https://github.com/0x000NULL/vicehook/releases/latest) in your launcher's `mods` folder, or [VISE](https://github.com/letilav0/VISE), which has its own (a player reports that the mod loads there).
 
 Copy `Photo4K.asi` from the zip's `mods` folder into your launcher's `mods` folder, next to `ViceHook.dll`. With VISE: into its `plugins` folder. If your launcher makes 4K photos itself, the mod stays off.
 

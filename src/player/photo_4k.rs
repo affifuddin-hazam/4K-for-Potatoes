@@ -159,12 +159,15 @@ impl Renderer for Engine {
 struct Whole<'a>(&'a dyn Renderer);
 
 impl<'a> Whole<'a> {
-    fn new(of: &'a dyn Renderer, window: [u32; 2]) -> Result<Whole<'a>, String> {
+    /// The card has not enough memory left for that; what it lacks, for the log.
+    fn lacks(of: &dyn Renderer, window: [u32; 2]) -> Option<String> {
         // (What it draws into takes some 280 bytes a pixel, and the player may have it draw as few as four of nine. While it changes over it has less.)
         let more = u64::from(window[0]) * u64::from(window[1]) * 150;
-        if let Some(left) = of.left().filter(|&left| left < more) {
-            return Err(format!("the graphics card has only {} MB left, it takes {}", left >> 20, more >> 20));
-        }
+        let left = of.left().filter(|&left| left < more)?;
+        Some(format!("the graphics card has only {} MB left, and every pixel takes {}", left >> 20, more >> 20))
+    }
+
+    fn new(of: &'a dyn Renderer) -> Result<Whole<'a>, String> {
         of.whole(true)?;
         Ok(Whole(of))
     }
@@ -375,11 +378,13 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
     // (Before anything is changed or kept: what is kept of those that fail is for finding out why.)
     wet::tell("before it");
     // (Why the engine is left as it is, with no reset; none: it draws every pixel.)
-    let as_it_is = renderer.wet().or_else(|| renderer.kept().then_some("the player wants it so"));
+    let as_it_is = renderer.wet().or_else(|| renderer.kept().then_some("the player wants it so")).map(String::from);
     // (Taken while the camera is watched.)
     let seen = next(bare::so_far() + BEGUN, true)?;
     let bare = if seen.covered { Some(next(seen.frame + 1, false)?) } else { None };
     let window = seen.size;
+    // (With too little memory for every pixel it is made as in the rain, which takes no more than the game has.)
+    let as_it_is = as_it_is.or_else(|| Whole::lacks(renderer, window));
     let shape = f64::from(whole.shape);
     let of_window = f64::from(window[0]) / f64::from(window[1].max(1));
     if !((shape / of_window - 1.0).abs() < 0.005) {
@@ -398,9 +403,9 @@ fn pieces_of<'a>(parts: Parts, pace: &Pace, goes_on: &SyncSender<()>, renderer: 
     let whole_one = Taken { view: whole.view, shape, parts, whole: picture_of(&seen), bare: bare.as_ref().map(picture_of), drawn: None, pieces: Vec::new() };
     let taken = so_far.taken.insert(whole_one);
     so_far.eye = exposure::hold();
-    let full = if as_it_is.is_none() { Some(Whole::new(renderer, window)?) } else { None };
+    let full = if as_it_is.is_none() { Some(Whole::new(renderer)?) } else { None };
     panels::goes_on(&format!("4K photo: getting ready, hold still (about {} minutes in all)", minutes(all.len())));
-    let mut resets = match as_it_is {
+    let mut resets = match &as_it_is {
         None => drawn_whole(renderer, &held, pace, goes_on, &next, before, &mut taken.drawn)?,
         Some(what) => {
             tracing::info!(what, parts, "photo in pieces: the engine draws on as the player has it, without a reset");

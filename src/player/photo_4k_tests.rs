@@ -447,8 +447,6 @@ fn whatever_goes_wrong_the_game_draws_as_before() {
     let cases = [
         ("every pixel", Draws { never: true, ..usual() }, 2),
         ("light", Draws { dark: true, ..usual() }, 2),
-        // (Not even asked.)
-        ("graphics card", Draws { left: Some(1 << 20), ..usual() }, 0),
     ];
     for (why, draws, asked) in cases {
         let (taken, last) = beside_a_game(true, &draws, |_| Some(view), || taken_of(Parts::So(2), &short, &goes_on, &draws));
@@ -461,7 +459,7 @@ fn whatever_goes_wrong_the_game_draws_as_before() {
     // Also if something breaks.
     let draws = usual();
     let broke = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        let _full = Whole::new(&draws, [1920, 1080]).unwrap();
+        let _full = Whole::new(&draws).unwrap();
         assert!(draws.wished.load(Acquire));
         panic!("(meant to)");
     }));
@@ -502,6 +500,22 @@ fn in_the_dry_the_engine_is_left_as_it_is_if_the_player_wants_it() {
     assert_eq!((draws.asked.load(Relaxed), draws.resets.load(Relaxed), taken.drawn.is_some()), (0, 0, true));
     assert_eq!((taken.parts, taken.pieces.len()), (IN_THE_WET, IN_THE_WET * IN_THE_WET));
     assert_eq!((last, effects::is_bare()), (view, false));
+}
+
+#[test]
+fn with_too_little_of_the_cards_memory_the_engine_is_left_as_it_is() {
+    let view = camera(45.0);
+    let (goes_on, _waits) = sync_channel(1);
+    let draws = Draws { left: Some(0), ..usual() };
+    let pace = Pace { stalls: Duration::from_secs(10), ..QUICK };
+    let (taken, last) = beside_a_game(true, &draws, |_| Some(view), || taken_of(Parts::Enough, &pace, &goes_on, &draws));
+    let taken = taken.unwrap();
+    assert_eq!((draws.asked.load(Relaxed), draws.resets.load(Relaxed), taken.drawn.is_some()), (0, 0, true));
+    assert_eq!((taken.parts, taken.pieces.len()), (IN_THE_WET, IN_THE_WET * IN_THE_WET));
+    assert_eq!((last, effects::is_bare()), (view, false));
+    // What it takes goes by the window: 1920x1200 is 329 MB, and not known is no reason.
+    let lacks = |left| Whole::lacks(&Draws { left, ..usual() }, [1920, 1200]);
+    assert!(lacks(Some(329 << 20)).is_some() && lacks(Some(330 << 20)).is_none() && lacks(None).is_none());
 }
 
 #[test]

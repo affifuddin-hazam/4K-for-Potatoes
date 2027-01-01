@@ -26,23 +26,23 @@ const char* shell_passed() { const char* p = grab::g_passed.load(); return p ? p
 void shell_size(unsigned* w, unsigned* h) { *w = grab::g_w, *h = grab::g_h; }
 /// Red, green and blue without anything between them.
 void shell_read(unsigned char* to) { const auto& p = grab::g_px; for (size_t i = 0, n = p.size() / 4; i < n; ++i) to[3 * i] = p[4 * i], to[3 * i + 1] = p[4 * i + 1], to[3 * i + 2] = p[4 * i + 2]; }
-/// Done with it, or not wanted any more.
-/// Bytes left of what Windows lets this program have of the card; all bits: not known.
-unsigned long long shell_left() {
+/// Bytes this program uses of the card, and what Windows lets it have; false: not known.
+bool shell_memory(unsigned long long* used, unsigned long long* may) {
     IDXGIFactory4* f = nullptr;
-    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&f)))) return ~0ull;
-    unsigned long long left = ~0ull, most = 0;
+    if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&f)))) return false;
+    *used = *may = 0;
     IDXGIAdapter1* a = nullptr;
     for (UINT i = 0; f->EnumAdapters1(i, &a) == S_OK; ++i) {
         IDXGIAdapter3* a3 = nullptr;
         DXGI_QUERY_VIDEO_MEMORY_INFO m{};
         // the card the game is on is the one it uses most of
-        if (SUCCEEDED(a->QueryInterface(IID_PPV_ARGS(&a3))) && SUCCEEDED(a3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &m)) && m.CurrentUsage > most)
-            most = m.CurrentUsage, left = m.Budget > m.CurrentUsage ? m.Budget - m.CurrentUsage : 0;
+        if (SUCCEEDED(a->QueryInterface(IID_PPV_ARGS(&a3))) && SUCCEEDED(a3->QueryVideoMemoryInfo(0, DXGI_MEMORY_SEGMENT_GROUP_LOCAL, &m)) && m.CurrentUsage > *used)
+            *used = m.CurrentUsage, *may = m.Budget;
         grab::drop(a3), grab::drop(a);
     }
     grab::drop(f);
-    return left;
+    return *used != 0;
 }
+/// Done with it, or not wanted any more.
 void shell_forget() { grab::g_state.store(grab::kIdle, std::memory_order_release); }
 }
